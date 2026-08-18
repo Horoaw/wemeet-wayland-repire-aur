@@ -66,10 +66,11 @@ wemeet-wayland-repair-setup
 配置完成后，从应用菜单启动：
 
 ```text
-腾讯会议（Wayland 修复）
+腾讯会议
 ```
 
-不要使用普通的 `/usr/bin/wemeet` 测试，因为它不会加载用户级 Hunk 0 库。
+设置程序使用同一个 `wemeetapp.desktop` ID 覆盖原入口，所以应用菜单中只显示一个
+腾讯会议；它会启动修复命令，而不是普通的 `/usr/bin/wemeet`。
 
 ## 状态检查
 
@@ -111,6 +112,7 @@ ps -eo pid,args | grep '[w]emeet-wayland-repair'
 卸载脚本会：
 
 - 恢复安装前的 `~/.config/xdg-desktop-portal/hyprland-portals.conf`；
+- 恢复安装前的 `~/.local/share/applications/wemeetapp.desktop`；
 - 从 `~/.config/hypr/custom/rules.lua` 中只移除本项目添加的控制条规则；
 - 删除用户目录中的补丁库；
 - 卸载 `wemeet-wayland-repair` 包。

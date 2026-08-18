@@ -1,12 +1,12 @@
 [Desktop Entry]
-Name=Wemeet (Wayland Repair)
-Name[zh_CN]=腾讯会议（Wayland 修复）
+Name=WemeetApp
+Name[zh_CN]=腾讯会议
 Exec=/usr/bin/wemeet-wayland-repair %u
-Icon=wemeetapp
+Icon=wemeet
 Type=Application
 Terminal=false
 Categories=AudioVideo;
-Comment=Tencent Meeting with Hyprland/wlr screen-sharing repair
-Comment[zh_CN]=使用 Hyprland/wlr 屏幕共享修复启动腾讯会议
+Comment=Tencent Meeting Linux Client
+Comment[zh_CN]=腾讯会议 Linux 客户端（Wayland 屏幕共享修复）
 Keywords=wemeet;tencent;meeting;wayland;hyprland;
 MimeType=x-scheme-handler/wemeet;

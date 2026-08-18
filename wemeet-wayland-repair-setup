@@ -2,13 +2,19 @@
 set -Eeuo pipefail
 
 CONFIG_HOME=${XDG_CONFIG_HOME:-"$HOME/.config"}
+DATA_HOME=${XDG_DATA_HOME:-"$HOME/.local/share"}
 STATE_HOME=${XDG_STATE_HOME:-"$HOME/.local/state"}
 PORTAL_DIR=$CONFIG_HOME/xdg-desktop-portal
 PORTAL_CONFIG=$PORTAL_DIR/hyprland-portals.conf
 HYPR_RULES=$CONFIG_HOME/hypr/custom/rules.lua
+APPLICATION_DIR=$DATA_HOME/applications
+DESKTOP_ENTRY=$APPLICATION_DIR/wemeetapp.desktop
+DESKTOP_TEMPLATE=${WEMEET_DESKTOP_TEMPLATE:-/usr/share/wemeet-wayland-repair/wemeetapp.desktop}
 STATE_DIR=$STATE_HOME/wemeet-wayland-repair
 BACKUP=$STATE_DIR/hyprland-portals.conf.before-repair
 NO_ORIGINAL=$STATE_DIR/portal-config-was-absent
+DESKTOP_BACKUP=$STATE_DIR/wemeetapp.desktop.before-repair
+NO_DESKTOP_ORIGINAL=$STATE_DIR/desktop-entry-was-absent
 RULE_BEGIN='-- BEGIN wemeet-wayland-repair minibar'
 RULE_END='-- END wemeet-wayland-repair minibar'
 
@@ -16,10 +22,43 @@ usage() {
     cat <<'EOF'
 Usage: wemeet-wayland-repair-setup [--restore|--status]
 
-Without arguments, back up the current Hyprland portal configuration, route
-ScreenCast to xdg-desktop-portal-wlr, and add the Wemeet minibar window rules.
---restore reinstates the saved portal config and removes only the added rules.
+Without arguments, back up the current Hyprland portal and application-menu
+configuration, route ScreenCast to xdg-desktop-portal-wlr, replace the original
+Wemeet launcher with the repaired launcher, and add the minibar window rules.
+--restore reinstates the saved files and removes only the added rules.
 EOF
+}
+
+refresh_applications() {
+    if command -v update-desktop-database >/dev/null; then
+        update-desktop-database "$APPLICATION_DIR" || true
+    fi
+}
+
+install_desktop_entry() {
+    mkdir -p "$APPLICATION_DIR" "$STATE_DIR"
+    if [[ ! -e $DESKTOP_BACKUP && ! -e $NO_DESKTOP_ORIGINAL ]]; then
+        if [[ -f $DESKTOP_ENTRY ]]; then
+            cp -a "$DESKTOP_ENTRY" "$DESKTOP_BACKUP"
+        else
+            : > "$NO_DESKTOP_ORIGINAL"
+        fi
+    fi
+    install -Dm644 "$DESKTOP_TEMPLATE" "$DESKTOP_ENTRY"
+    refresh_applications
+}
+
+restore_desktop_entry() {
+    if [[ -f $DESKTOP_BACKUP ]]; then
+        install -Dm644 "$DESKTOP_BACKUP" "$DESKTOP_ENTRY"
+    elif [[ -f $NO_DESKTOP_ORIGINAL ]]; then
+        rm -f "$DESKTOP_ENTRY"
+    else
+        printf 'No saved desktop entry; leaving the application launcher unchanged.\n' >&2
+        return 0
+    fi
+    rm -f "$DESKTOP_BACKUP" "$NO_DESKTOP_ORIGINAL"
+    refresh_applications
 }
 
 reload_hyprland() {
@@ -99,6 +138,12 @@ status() {
     else
         printf 'missing (%s)\n' "$HYPR_RULES"
     fi
+    printf 'Application launcher: '
+    if [[ -f $DESKTOP_ENTRY ]]; then
+        grep -m1 '^Exec=' "$DESKTOP_ENTRY" || printf 'present without Exec (%s)\n' "$DESKTOP_ENTRY"
+    else
+        printf 'absent (%s)\n' "$DESKTOP_ENTRY"
+    fi
     systemctl --user --no-pager --plain is-active \
         xdg-desktop-portal.service xdg-desktop-portal-wlr.service || true
 }
@@ -116,6 +161,7 @@ restore() {
     fi
     rm -f "$BACKUP" "$NO_ORIGINAL"
     remove_minibar_rules
+    restore_desktop_entry
     if (( portal_restored )); then
         restart_portals
     fi
@@ -137,6 +183,10 @@ esac
 
 [[ -x /usr/lib/xdg-desktop-portal-wlr ]] || {
     printf 'xdg-desktop-portal-wlr is not installed.\n' >&2
+    exit 1
+}
+[[ -f $DESKTOP_TEMPLATE ]] || {
+    printf 'Wemeet desktop-entry template is missing: %s\n' "$DESKTOP_TEMPLATE" >&2
     exit 1
 }
 
@@ -163,7 +213,8 @@ mv -f "$temporary" "$PORTAL_CONFIG"
 trap - EXIT
 
 install_minibar_rules
+install_desktop_entry
 restart_portals
 reload_hyprland
-printf 'Configured wlr for ScreenCast and installed the Hyprland minibar rule.\n'
+printf 'Configured wlr for ScreenCast, the single repaired launcher, and the Hyprland minibar rule.\n'
 status
