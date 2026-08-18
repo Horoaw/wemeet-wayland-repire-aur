@@ -1,0 +1,28 @@
+pkgbase = wemeet-wayland-repair
+	pkgdesc = Tencent Wemeet 3.26.10.401 screen-sharing repair for Hyprland/wlr
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/Horoaw/wemeet-wayland-repire-aur
+	arch = x86_64
+	license = MIT
+	depends = bash
+	depends = bubblewrap
+	depends = python
+	depends = rtkit
+	depends = wemeet-bin=3.26.10.401
+	depends = xdg-desktop-portal
+	depends = xdg-desktop-portal-gtk
+	depends = xdg-desktop-portal-hyprland
+	depends = xdg-desktop-portal-wlr
+	source = patch_hunk0.py
+	source = wemeet-wayland-repair
+	source = wemeet-wayland-repair-setup
+	source = wemeet-wayland-repair.desktop
+	source = LICENSE
+	sha256sums = 6e9f4e4ed75715cd6e23c5fabb9c18a04bf041f78bd75e33b765571d0a36d819
+	sha256sums = a8b1f0f7b092d879c06137e93915ebb55669c8060ef0c46e65d8414a6ab798b0
+	sha256sums = 887efcea04a46ac00f7d1b3d5c2cb5c8b6bfd63049e65a7fb0a5191854abc219
+	sha256sums = 707cfc2ded56c410490a76fc740dec8140eab0ce0a292195a27147b807012eae
+	sha256sums = cb5687759a6c0fbd2f62ffe90b1791fe06991e0073e84b44b84feef231cf5338
+
+pkgname = wemeet-wayland-repair

@@ -1,0 +1,68 @@
+#!/bin/sh
+set -eu
+
+SYSTEM_MODULE=/opt/wemeet/bin/modules/screen_share/libscreen_share_module.so
+PATCHER=/usr/lib/wemeet-wayland-repair/patch_hunk0.py
+DATA_HOME=${XDG_DATA_HOME:-"$HOME/.local/share"}
+PATCH_DIR=$DATA_HOME/wemeet-wayland-repair
+PATCHED_MODULE=$PATCH_DIR/libscreen_share_module.so
+
+die() {
+    printf 'wemeet-wayland-repair: %s\n' "$*" >&2
+    exit 1
+}
+
+[ -x /usr/bin/bwrap ] || die "bubblewrap is required"
+[ -x /opt/wemeet/bin/wemeetapp ] || die "wemeet-bin is not installed"
+[ -f "$SYSTEM_MODULE" ] || die "screen-share module is missing: $SYSTEM_MODULE"
+[ -x "$PATCHER" ] || die "patcher is missing: $PATCHER"
+
+mkdir -p "$PATCH_DIR"
+python3 "$PATCHER" --source "$SYSTEM_MODULE" --output "$PATCHED_MODULE" >/dev/null ||
+    die "unsupported Wemeet binary; this repair currently targets 3.26.10.401 only"
+
+export QT_AUTO_SCREEN_SCALE_FACTOR=1
+export QT_STYLE_OVERRIDE=fusion
+export IBUS_USE_PORTAL=1
+export LD_LIBRARY_PATH="/usr/lib/wemeet:${LD_LIBRARY_PATH:-/usr/lib}"
+
+# NVIDIA + XWayland EGL compatibility. Keep it scoped to Wemeet.
+if [ -f /usr/share/glvnd/egl_vendor.d/50_mesa.json ]; then
+    export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+fi
+
+if [ "${XDG_SESSION_TYPE:-}" = wayland ]; then
+    export QT_QPA_PLATFORM=xcb
+    export XDG_SESSION_TYPE=x11
+    unset WAYLAND_DISPLAY
+    export WEMEET_XWAYLAND=1
+fi
+
+USER_RUN_DIR=/run/user/$(id -u)
+CONFIG_DIR=${XDG_CONFIG_HOME:-"$HOME/.config"}
+FONTCONFIG_DIR=$CONFIG_DIR/fontconfig
+KDE_GLOBALS_FILE=$CONFIG_DIR/kdeglobals
+KDE_ICON_CACHE_FILE=${XDG_CACHE_HOME:-"$HOME/.cache"}/icon-cache.kcache
+WEMEET_APP_DIR=$DATA_HOME/wemeetapp
+LD_PRELOAD_WRAP=${LD_PRELOAD:-}:/usr/lib/wemeet/libwemeetwrap.so
+
+mkdir -p "$WEMEET_APP_DIR"
+exec bwrap \
+    --new-session \
+    --unshare-user-try --unshare-pid --unshare-uts --unshare-cgroup-try \
+    --proc /proc \
+    --ro-bind / / \
+    --dev-bind /dev /dev \
+    --bind /tmp /tmp \
+    --ro-bind /dev/null /proc/cpuinfo \
+    --tmpfs /sys/devices/virtual \
+    --bind "$USER_RUN_DIR" "$USER_RUN_DIR" \
+    --tmpfs /var \
+    --tmpfs "$CONFIG_DIR" \
+    --ro-bind-try "$KDE_GLOBALS_FILE" "$KDE_GLOBALS_FILE" \
+    --ro-bind-try "$FONTCONFIG_DIR" "$FONTCONFIG_DIR" \
+    --bind-try "$KDE_ICON_CACHE_FILE" "$KDE_ICON_CACHE_FILE" \
+    --bind "$WEMEET_APP_DIR" "$WEMEET_APP_DIR" \
+    --setenv LD_PRELOAD "$LD_PRELOAD_WRAP" \
+    --ro-bind "$PATCHED_MODULE" "$SYSTEM_MODULE" \
+    /opt/wemeet/bin/wemeetapp "$@"

@@ -1,0 +1,6 @@
+*.pkg.tar.*
+*.pyc
+.pytest_cache/
+__pycache__/
+pkg/
+src/
